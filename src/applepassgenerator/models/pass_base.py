@@ -17,11 +17,14 @@ import hashlib
 import json
 import zipfile
 import warnings
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 # Third Party Stuff
+from asn1crypto import cms, core
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import pkcs7
 
 # Local imports - use refactored classes from separate modules
@@ -452,15 +455,47 @@ class ApplePass(object):
         wwdr_cert = x509.load_pem_x509_certificate(
             self._read_file_bytes(wwdr_certificate)
         )
-        
+
         options = [pkcs7.PKCS7Options.DetachedSignature]
-        return (
+        signature = (
             pkcs7.PKCS7SignatureBuilder()
             .set_data(manifest.encode("UTF-8"))
             .add_signer(cert, priv_key, hashes.SHA1())
             .add_certificate(wwdr_cert)
             .sign(serialization.Encoding.DER, options)
         )
+
+        # cryptography versions before 42 expose the UTC expiration as a naive
+        # datetime through not_valid_after; newer versions provide the aware
+        # not_valid_after_utc property.
+        expires_at = getattr(cert, "not_valid_after_utc", None)
+        if expires_at is None:
+            expires_at = cert.not_valid_after.replace(tzinfo=timezone.utc)
+        signing_time = min(
+            datetime.now(timezone.utc), expires_at - timedelta(minutes=1)
+        )
+
+        content_info = cms.ContentInfo.load(signature)
+        signer_infos = content_info["content"]["signer_infos"]
+        if len(signer_infos) != 1:
+            raise ValueError("Expected exactly one PKCS#7 signer")
+        signer_info = signer_infos[0]
+        signed_attrs = signer_info["signed_attrs"]
+        for attribute in signed_attrs:
+            if attribute["type"].native == "signing_time":
+                attribute["values"][0] = cms.Time(
+                    {"utc_time": core.UTCTime(signing_time)}
+                )
+                break
+        else:
+            raise ValueError("No signing_time attribute found in PKCS#7 signature")
+
+        signer_info["signature"] = priv_key.sign(
+            signed_attrs.untag().dump(force=True),
+            padding.PKCS1v15(),
+            hashes.SHA1(),
+        )
+        return content_info.dump(force=True)
 
     def _create_zip(self, pass_json, manifest, signature, zip_file=None):
         """Create .pkpass ZIP archive
