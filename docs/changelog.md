@@ -16,3 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed client import for ApplePass. PR: [#4](https://github.com/PrimedigitalGlobal/applepassgenerator/pull/4)
+
+## [0.0.4] - Unreleased
+
+### Changed
+
+- Pass signatures now use `asn1crypto` to cap the recorded signing time at one minute before the signing certificate expires. This can record a time earlier than the actual signing time.
+- Package metadata now declares Python 3.9 or later.

@@ -1,6 +1,6 @@
 # Apple Pass Generator
 
-__Version:__ 0.0.3
+__Version:__ 0.0.4
 
 ## Overview
 

@@ -1,6 +1,7 @@
 [project]
 name = "applepassgenerator-reloaded"
-version = "0.0.3"
+version = "0.0.4"
+requires-python = ">=3.9"
 description = "Python package to create passes compatible with Apple Wallet."
 authors = [
     {"name" = "Primedigital Global", "email"= "oss@primedigital.tech"},
@@ -36,6 +37,14 @@ dependencies = [
 homepage = "https://github.com/dmunozv04/applepassgenerator-reloaded"
 repository = "https://github.com/dmunozv04/applepassgenerator-reloaded"
 documentation = "https://github.com/dmunozv04/applepassgenerator-reloaded"
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["applepassgenerator*"]
 
 [dependency-groups]
 dev = [
